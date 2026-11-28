@@ -55,6 +55,10 @@ The first profile view presents only:
 - Trait keys and display names resolved from the save's `traits_lookup`
 - Trait icons converted from the CK3 DDS asset folder
 
+### Preview mode
+
+Users can open a bundled fictional sample profile without selecting a save file. The preview demonstrates character details, the family tree, and dynasty browsing; it is clearly labeled, stays in memory, and is never added to the browser-local save library.
+
 Numeric trait IDs are resolved against `traits_lookup`. Display names come from a bundled CK3 trait-name map. When no matching icon exists, the name remains visible without an image.
 
 Levelled traits use their specific numbered icon when available, such as `blademaster_1`, `blademaster_2`, or `blademaster_3`. Lifestyle aliases use the appropriate CK3 icon mapping, with `_base` or an existing generic icon as a fallback.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import PlayerCharacterRecap from './components/PlayerCharacterRecap.jsx'
 import DynastyBrowserPage from './components/DynastyBrowserPage.jsx'
+import { previewProfile } from './data/previewProfile.js'
 import { parseCk3Save } from './services/ck3Save.js'
 import {
   clearLocalSaves,
@@ -59,6 +60,7 @@ function App() {
   const [selectedCharacterId, setSelectedCharacterId] = useState(null)
   const [headerHidden, setHeaderHidden] = useState(false)
   const [page, setPage] = useState(getInitialPage)
+  const [isPreviewMode, setIsPreviewMode] = useState(false)
 
   useEffect(() => {
     /**
@@ -132,6 +134,7 @@ function App() {
     setFileSize(file.size)
     setStatus('loading')
     setError('')
+    setIsPreviewMode(false)
     setProfile(null)
     setImportProgress({ percent: 0, label: 'Reading the selected save...' })
 
@@ -163,11 +166,46 @@ function App() {
   }
 
   /**
+   * Loads the fictional sample profile without saving it to the browser library.
+   * @returns {void}
+   */
+  function startPreview() {
+    setProfile(previewProfile)
+    setSelectedCharacterId(previewProfile.characterId)
+    setFileName('')
+    setStatus('success')
+    setError('')
+    setIsPreviewMode(true)
+    setPage('profile')
+    if (window.location.hash !== '#profile') {
+      window.history.pushState(null, '', '#profile')
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+  }
+
+  /**
+   * Leaves preview mode and restores the newest locally saved profile, if available.
+   * @returns {void}
+   */
+  function exitPreview() {
+    const newestSave = localSaves[0]
+    let restoredStatus = 'idle'
+    if (newestSave?.profile) restoredStatus = 'success'
+    setIsPreviewMode(false)
+    setProfile(newestSave?.profile || null)
+    setSelectedCharacterId(newestSave?.profile?.characterId || null)
+    setFileName(newestSave?.name || '')
+    setStatus(restoredStatus)
+    setError('')
+  }
+
+  /**
    * Reopens a profile already stored in the browser-local library.
    * @param {object} record Stored save record.
    * @returns {Promise<void>}
    */
   async function openStoredSave(record) {
+    setIsPreviewMode(false)
     setProfile(record.profile)
     setSelectedCharacterId(record.profile?.characterId || null)
     setFileName(record.name)
@@ -185,7 +223,7 @@ function App() {
     await deleteLocalSave(id)
     setLocalSaves((current) => {
       const remaining = current.filter((record) => record.id !== id)
-      if (current[0]?.id === id) {
+      if (current[0]?.id === id && !isPreviewMode) {
         const nextSave = remaining[0]
         if (nextSave?.profile) {
           setProfile(nextSave.profile)
@@ -215,6 +253,7 @@ function App() {
     setFileName('')
     setStatus('idle')
     setError('')
+    setIsPreviewMode(false)
   }
 
   /**
@@ -279,6 +318,16 @@ function App() {
               <a href="#library" aria-current={libraryAriaCurrent}>
                 Saves
               </a>
+              {libraryLoaded && !isPreviewMode && (
+                <button
+                  className="app-navigation-preview"
+                  type="button"
+                  onClick={startPreview}
+                  disabled={status === 'loading'}
+                >
+                  Preview sample
+                </button>
+              )}
             </div>
           </nav>
 
@@ -312,6 +361,31 @@ function App() {
             </button>
           )}
         </header>
+
+        {!profile && page === 'profile' && (
+          <section className="welcome-panel" aria-labelledby="welcome-title">
+            <p className="eyebrow">Explore a sample campaign</p>
+            <h2 id="welcome-title">See your dynasty’s story</h2>
+            <p>
+              Try the character profiles, family tree, and dynasty browser with fictional
+              sample data. No save file is needed.
+            </p>
+            <button className="secondary-button" type="button" onClick={startPreview}>
+              Start preview
+            </button>
+          </section>
+        )}
+
+        {isPreviewMode && (
+          <aside className="preview-notice" aria-label="Preview mode">
+            <p>
+              <strong>Preview mode:</strong> fictional sample data, not from a save file.
+            </p>
+            <button className="secondary-button" type="button" onClick={exitPreview}>
+              Exit preview
+            </button>
+          </aside>
+        )}
 
         {page === 'dynasty' && (
           <>

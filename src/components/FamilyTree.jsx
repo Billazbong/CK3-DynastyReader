@@ -13,12 +13,21 @@ function getVisibleCharacterIds(characterIds = [], excludedIds = new Set()) {
 }
 
 /**
- * Resolves siblings from saved shared-parent IDs across available character records.
+ * Resolves siblings who share the character's dynasty-line parent.
  * @param {object} character Character whose siblings are requested.
  * @param {Map<string, object>} membersById Available character directory.
- * @returns {string[]} Saved or shared-parent sibling IDs.
+ * @returns {string[]} Sibling IDs from the same parent-child cohort.
  */
 function getSiblingCharacterIds(character, membersById) {
+  const dynastyParentId = getDynastyParentId(character, membersById)
+  if (dynastyParentId) {
+    const children = membersById.get(dynastyParentId)?.childIds || []
+    const linkedChildren = [...membersById.values()]
+      .filter((relative) => (relative.parentIds || []).includes(dynastyParentId))
+      .map((relative) => relative.characterId)
+    return getVisibleCharacterIds([...children, ...linkedChildren], new Set([character.characterId]))
+  }
+
   const parentIds = new Set(character.parentIds || [])
   const directorySiblings = [...membersById.values()]
     .filter((relative) => (
@@ -65,6 +74,117 @@ function sortCharacterIdsByBirth(characterIds, membersById) {
     const nameOrder = (left?.firstName || '').localeCompare(right?.firstName || '')
     return nameOrder || leftId.localeCompare(rightId)
   })
+}
+
+/**
+ * Chooses the gendered form of a kinship term when the save records sex.
+ * @param {object|null|undefined} member Character associated with the relationship.
+ * @param {string} maleLabel Kinship term for a male character.
+ * @param {string} femaleLabel Kinship term for a female character.
+ * @param {string} neutralLabel Fallback term when sex is unavailable.
+ * @returns {string} The most specific supported kinship term.
+ */
+function getGenderedKinshipLabel(member, maleLabel, femaleLabel, neutralLabel) {
+  if (member?.sex === 'Male') return maleLabel
+  if (member?.sex === 'Female') return femaleLabel
+  return neutralLabel
+}
+
+/**
+ * Adds great-generation prefixes while preserving the kinship term's casing.
+ * @param {string} label Base kinship term.
+ * @param {number} greatGenerations Number of great- prefixes to add.
+ * @returns {string} The generation-qualified kinship term.
+ */
+function addGreatPrefix(label, greatGenerations) {
+  if (greatGenerations <= 0) return label
+  return `${'Great-'.repeat(greatGenerations)}${label[0].toLowerCase()}${label.slice(1)}`
+}
+
+/**
+ * Names a character's relationship to the selected root from its family-tree path.
+ * @param {string[]} relationshipPath Relationship steps from the selected character.
+ * @param {object|null|undefined} member Character associated with the relationship.
+ * @param {string} fallbackLabel Existing generic label for unhandled relationships.
+ * @returns {string} A contextual kinship label.
+ */
+function getKinshipLabel(relationshipPath, member, fallbackLabel) {
+  if (!relationshipPath.length) return fallbackLabel
+
+  let parentCount = 0
+  while (relationshipPath[parentCount] === 'parent') parentCount += 1
+  if (parentCount === relationshipPath.length) {
+    if (relationshipPath.length === 1) {
+      return getGenderedKinshipLabel(member, 'Father', 'Mother', 'Parent')
+    }
+
+    const grandparentLabel = getGenderedKinshipLabel(
+      member,
+      'Grandfather',
+      'Grandmother',
+      'Grandparent',
+    )
+    return addGreatPrefix(grandparentLabel, parentCount - 2)
+  }
+
+  if (relationshipPath[parentCount] === 'sibling' && parentCount > 0) {
+    const descendantSteps = relationshipPath.slice(parentCount + 1)
+    if (!descendantSteps.length) {
+      const auntOrUncle = getGenderedKinshipLabel(
+        member,
+        'Uncle',
+        'Aunt',
+        'Aunt / Uncle',
+      )
+      return addGreatPrefix(auntOrUncle, parentCount - 1)
+    }
+
+    if (descendantSteps.every((step) => step === 'child')) {
+      const removedGenerations = parentCount + descendantSteps.length - 2
+      if (removedGenerations === 0) return 'Cousin'
+      if (removedGenerations === 1) return 'First cousin once removed'
+      if (removedGenerations === 2) return 'First cousin twice removed'
+      return `First cousin ${removedGenerations} times removed`
+    }
+  }
+
+  if (relationshipPath[0] === 'sibling') {
+    const descendantSteps = relationshipPath.slice(1)
+    if (!descendantSteps.length) {
+      return getGenderedKinshipLabel(member, 'Brother', 'Sister', 'Sibling')
+    }
+    if (descendantSteps.every((step) => step === 'child')) {
+      const nieceOrNephew = getGenderedKinshipLabel(
+        member,
+        'Nephew',
+        'Niece',
+        'Niece / Nephew',
+      )
+      if (descendantSteps.length === 1) return nieceOrNephew
+      const grandNieceOrNephew = getGenderedKinshipLabel(
+        member,
+        'Grandnephew',
+        'Grandniece',
+        'Grandniece / Grandnephew',
+      )
+      return addGreatPrefix(grandNieceOrNephew, descendantSteps.length - 2)
+    }
+  }
+
+  if (relationshipPath.every((step) => step === 'child')) {
+    if (relationshipPath.length === 1) {
+      return getGenderedKinshipLabel(member, 'Son', 'Daughter', 'Child')
+    }
+    const grandchildLabel = getGenderedKinshipLabel(
+      member,
+      'Grandson',
+      'Granddaughter',
+      'Grandchild',
+    )
+    return addGreatPrefix(grandchildLabel, relationshipPath.length - 2)
+  }
+
+  return fallbackLabel
 }
 
 /**
@@ -150,6 +270,7 @@ function FamilyTreeNode({
   characterId,
   relation,
   label,
+  relationshipPath,
   membersById,
   activeCharacterId,
   expandedCharacterIds,
@@ -159,7 +280,9 @@ function FamilyTreeNode({
   onOpenProfile,
 }) {
   const member = membersById.get(characterId)
+  const kinshipLabel = getKinshipLabel(relationshipPath, member, label)
   const isExpanded = expandedCharacterIds.has(characterId)
+  const [spousesVisible, setSpousesVisible] = useState(false)
   const isSelected = relation === 'selected'
   const isActive = activeCharacterId === characterId && !isSelected
   const canExpand = Boolean(member)
@@ -185,7 +308,6 @@ function FamilyTreeNode({
 
   let sectionsAboveNode = []
   let sectionsBelowNode = []
-  let parentSiblingSections = []
   if (member && isExpanded && canExpand) {
     if (relation === 'parent') {
       sectionsAboveNode = [
@@ -193,13 +315,6 @@ function FamilyTreeNode({
           title: `Parents of ${memberName}`,
           relation: 'parent',
           ids: [getDynastyParentId(member, membersById)].filter(Boolean),
-        },
-      ]
-      parentSiblingSections = [
-        {
-          title: `Siblings of ${memberName}`,
-          relation: 'sibling',
-          ids: getSiblingCharacterIds(member, membersById),
         },
       ]
     } else {
@@ -210,9 +325,7 @@ function FamilyTreeNode({
   }
 
   let spouseIds = []
-  if (member && ['selected', 'child', 'sibling'].includes(relation)) {
-    spouseIds = getVisibleCharacterIds(getSpouseCharacterIds(member || {}), nextAncestorIds)
-  }
+  if (member) spouseIds = getVisibleCharacterIds(getSpouseCharacterIds(member), nextAncestorIds)
 
   /**
    * Renders relationship cohorts above or below this character node.
@@ -250,6 +363,7 @@ function FamilyTreeNode({
                         activeCharacterId={activeCharacterId}
                         expandedCharacterIds={expandedCharacterIds}
                         ancestorIds={nextAncestorIds}
+                        relationshipPath={[...relationshipPath, section.relation]}
                         onToggle={onToggle}
                         onOpenProfile={onOpenProfile}
                       />
@@ -269,7 +383,7 @@ function FamilyTreeNode({
 
   const personCard = (
     <article ref={selectedCardRef} className={cardClassName}>
-      <span className="family-tree-node-role">{label}</span>
+      <span className="family-tree-node-role">{kinshipLabel}</span>
       {canExpand && (
         <button
           type="button"
@@ -309,25 +423,52 @@ function FamilyTreeNode({
     </article>
   )
 
-  let inlineSpouses = null
+  let spouseControls = null
   if (spouseIds.length > 0) {
-    inlineSpouses = (
-      <div className="family-tree-inline-spouses" aria-label="Spouses">
-        {spouseIds.map((spouseId) => (
-          <FamilyTreeSpouse
-            key={spouseId}
-            characterId={spouseId}
-            membersById={membersById}
-            onOpenProfile={onOpenProfile}
-          />
-        ))}
+    let spouseToggleLabel = `Reveal spouses (${spouseIds.length})`
+    let spouseToggleAriaLabel = `Reveal spouses for ${memberName}`
+    let spousePanelClassName = 'family-tree-inline-spouses family-tree-spouses-hidden'
+    let spousePanelTabIndex = -1
+    if (spousesVisible) {
+      spouseToggleLabel = 'Hide spouses'
+      spouseToggleAriaLabel = `Hide spouses for ${memberName}`
+      spousePanelClassName = 'family-tree-inline-spouses'
+      spousePanelTabIndex = 0
+    }
+    spouseControls = (
+      <div className="family-tree-spouse-tools">
+        <button
+          type="button"
+          className="family-tree-spouse-toggle"
+          aria-expanded={spousesVisible}
+          aria-label={spouseToggleAriaLabel}
+          onClick={() => setSpousesVisible((visible) => !visible)}
+        >
+          {spouseToggleLabel}
+        </button>
+        <div
+          className={spousePanelClassName}
+          role="region"
+          aria-label={`${memberName} spouses`}
+          aria-hidden={!spousesVisible}
+          tabIndex={spousePanelTabIndex}
+        >
+          {spouseIds.map((spouseId) => (
+            <FamilyTreeSpouse
+              key={spouseId}
+              characterId={spouseId}
+              membersById={membersById}
+              onOpenProfile={onOpenProfile}
+            />
+          ))}
+        </div>
       </div>
     )
   }
   const personGroup = (
     <div className="family-tree-person-group">
       {personCard}
-      {inlineSpouses}
+      {spouseControls}
     </div>
   )
 
@@ -335,14 +476,51 @@ function FamilyTreeNode({
   if (spouseIds.length > 0) nodeBodyClassName += ' family-tree-node-body-has-spouses'
 
   let nodeBody
-  if (parentSiblingSections.length > 0) {
+  if (relation === 'parent' && isExpanded) {
+    const dynastyParentId = getDynastyParentId(member, membersById)
+    const dynastyParentName = membersById.get(dynastyParentId)?.firstName
+    let cohortHeading = `Sibling cohort for ${memberName}`
+    if (dynastyParentName) cohortHeading = `Children of ${dynastyParentName}`
+    const parentCohortIds = sortCharacterIdsByBirth([
+      characterId,
+      ...getSiblingCharacterIds(member, membersById).filter((siblingId) => (
+        !nextAncestorIds.has(siblingId)
+      )),
+    ], membersById)
+
     nodeBody = (
       <div className="family-tree-parent-node-body">
-        <div className="family-tree-parent-node-main">
-          {renderRelationshipSections(sectionsAboveNode, 'family-tree-ancestor-branch')}
-          {personCard}
-        </div>
-        {renderRelationshipSections(parentSiblingSections, 'family-tree-parent-sibling-branch')}
+        {renderRelationshipSections(sectionsAboveNode, 'family-tree-ancestor-branch')}
+        <section className="family-tree-expanded-branch family-tree-parent-children">
+          <h4>{cohortHeading}</h4>
+          <ul className="family-tree-cohort family-tree-branch-cohort">
+            {parentCohortIds.map((childId) => {
+              if (childId === characterId) {
+                return (
+                  <li key={childId} className="family-tree-cohort-item family-tree-node-parent">
+                    <div className={nodeBodyClassName}>{personGroup}</div>
+                  </li>
+                )
+              }
+
+              return (
+                <FamilyTreeNode
+                  key={`sibling-${childId}`}
+                  characterId={childId}
+                  relation="sibling"
+                  label="Sibling"
+                  membersById={membersById}
+                  activeCharacterId={activeCharacterId}
+                  expandedCharacterIds={expandedCharacterIds}
+                  ancestorIds={nextAncestorIds}
+                  relationshipPath={[...relationshipPath, 'sibling']}
+                  onToggle={onToggle}
+                  onOpenProfile={onOpenProfile}
+                />
+              )
+            })}
+          </ul>
+        </section>
       </div>
     )
   } else {
@@ -366,6 +544,7 @@ function FamilyTreeNode({
                     activeCharacterId={activeCharacterId}
                     expandedCharacterIds={expandedCharacterIds}
                     ancestorIds={nextAncestorIds}
+                    relationshipPath={[...relationshipPath, 'child']}
                     onToggle={onToggle}
                     onOpenProfile={onOpenProfile}
                   />
@@ -402,6 +581,7 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
   const suppressClickRef = useRef(false)
   const [activeCharacterId, setActiveCharacterId] = useState(character.characterId)
   const [expandedCharacterIds, setExpandedCharacterIds] = useState(() => new Set())
+  const [zoomLevel, setZoomLevel] = useState(1)
   const rootIds = new Set([character.characterId])
   const siblingIds = getVisibleCharacterIds(
     getSiblingCharacterIds(character, membersById),
@@ -412,15 +592,16 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
     membersById,
   )
   const childIds = getVisibleCharacterIds(character.childIds || [], rootIds)
-  const spouseIds = getVisibleCharacterIds(getSpouseCharacterIds(character), rootIds)
   const dynastyParentId = getDynastyParentId(character, membersById)
   const dynastyParent = membersById.get(dynastyParentId)
   let dynastyParentLabel = 'Dynasty parent'
   if (dynastyParent?.sex === 'Male') dynastyParentLabel = 'Father'
   else if (dynastyParent?.sex === 'Female') dynastyParentLabel = 'Mother'
-  const cohortWidth = cohortIds.length * 190 + spouseIds.length * 124 + 80
+  const cohortWidth = cohortIds.length * 190 + 80
   const childrenWidth = childIds.length * 190 + 80
   const minimumCanvasWidth = Math.max(960, cohortWidth, childrenWidth)
+  let siblingGenerationClassName = 'family-tree-generation family-tree-sibling-generation'
+  if (dynastyParentId) siblingGenerationClassName += ' family-tree-has-dynasty-parent'
 
   /**
    * Highlights a character and toggles their contextual relationship branch.
@@ -435,6 +616,18 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
       else nextIds.add(characterId)
       return nextIds
     })
+  }
+
+  /**
+   * Adjusts the graph zoom in fixed, bounded increments.
+   * @param {-1|1} direction Direction to adjust the zoom.
+   * @returns {void}
+   */
+  function adjustZoom(direction) {
+    setZoomLevel((currentZoom) => Math.min(
+      2,
+      Math.max(0.5, Math.round((currentZoom + (direction * 0.1)) * 10) / 10),
+    ))
   }
 
   /**
@@ -458,7 +651,7 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
    */
   function handlePointerDown(event) {
     if (!event.isPrimary || event.button !== 0 || event.pointerType === 'touch') return
-    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return
+    if (event.target.closest?.('button, input, textarea, select, [contenteditable="true"], .family-tree-inline-spouses')) return
 
     const viewport = viewportRef.current
     if (!viewport) return
@@ -551,14 +744,14 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
 
   useEffect(() => {
     centerSelectedCharacter()
-  }, [centerSelectedCharacter, character.characterId])
+  }, [centerSelectedCharacter, character.characterId, zoomLevel])
 
   return (
     <section className="family-tree" aria-labelledby="family-tree-title">
       <header className="family-tree-header">
         <div>
           <h3 id="family-tree-title">Family tree</h3>
-          <p>Relatives are ordered by birth date. Click and drag, or scroll and swipe, to explore the graph.</p>
+          <p>Relatives are ordered by birth date. Zoom or click and drag to explore the graph.</p>
         </div>
         <ul className="family-tree-legend" aria-label="Family tree legend">
           <li><span className="family-tree-legend-mark family-tree-legend-selected" /> Selected</li>
@@ -570,13 +763,44 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
       </header>
 
       <nav className="family-tree-navigation" aria-label="Family tree navigation">
-        <button type="button" onClick={() => scrollFamilyTree(-1)} aria-label="Scroll family tree left">
-          Previous relatives
-        </button>
-        <button type="button" onClick={centerSelectedCharacter}>Center selected character</button>
-        <button type="button" onClick={() => scrollFamilyTree(1)} aria-label="Scroll family tree right">
-          More relatives
-        </button>
+        <div className="family-tree-pan-controls">
+          <button type="button" onClick={() => scrollFamilyTree(-1)} aria-label="Scroll family tree left">
+            Previous relatives
+          </button>
+          <button type="button" onClick={centerSelectedCharacter}>Center selected character</button>
+          <button type="button" onClick={() => scrollFamilyTree(1)} aria-label="Scroll family tree right">
+            More relatives
+          </button>
+        </div>
+        <div className="family-tree-zoom-controls" role="group" aria-label="Family tree zoom">
+          <button
+            type="button"
+            onClick={() => adjustZoom(-1)}
+            disabled={zoomLevel <= 0.5}
+            aria-label="Zoom out"
+          >
+            −
+          </button>
+          <output aria-label="Zoom level" aria-live="polite" aria-atomic="true">
+            {Math.round(zoomLevel * 100)}%
+          </output>
+          <button
+            type="button"
+            onClick={() => setZoomLevel(1)}
+            disabled={zoomLevel === 1}
+            aria-label="Reset zoom"
+          >
+            Reset zoom
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustZoom(1)}
+            disabled={zoomLevel >= 2}
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+        </div>
       </nav>
 
       <div
@@ -594,7 +818,7 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
       >
         <div
           className="family-tree-canvas"
-          style={{ '--family-tree-min-width': `${minimumCanvasWidth}px` }}
+          style={{ '--family-tree-min-width': `${minimumCanvasWidth}px`, zoom: zoomLevel }}
         >
           <section className="family-tree-generation family-tree-parent-generation" aria-labelledby="family-tree-parents-heading">
             <h4 id="family-tree-parents-heading">Parents</h4>
@@ -608,6 +832,7 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
                   activeCharacterId={activeCharacterId}
                   expandedCharacterIds={expandedCharacterIds}
                   ancestorIds={rootIds}
+                  relationshipPath={['parent']}
                   onToggle={toggleCharacter}
                   onOpenProfile={onOpenProfile}
                 />
@@ -618,15 +843,20 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
             </ul>
           </section>
 
-          <section className="family-tree-generation family-tree-sibling-generation" aria-labelledby="family-tree-siblings-heading">
+          <section
+            className={siblingGenerationClassName}
+            aria-labelledby="family-tree-siblings-heading"
+          >
             <h4 id="family-tree-siblings-heading">Siblings and selected character</h4>
             <ul className="family-tree-cohort family-tree-main-cohort">
               {cohortIds.map((cohortId) => {
                 let relation = 'sibling'
                 let label = 'Sibling'
+                let relationshipPath = ['sibling']
                 if (cohortId === character.characterId) {
                   relation = 'selected'
                   label = 'Selected character'
+                  relationshipPath = []
                 }
 
                 return (
@@ -639,6 +869,7 @@ function FamilyTree({ character, membersById, onOpenProfile }) {
                     activeCharacterId={activeCharacterId}
                     expandedCharacterIds={expandedCharacterIds}
                     ancestorIds={rootIds}
+                    relationshipPath={relationshipPath}
                     selectedNodeRef={selectedNodeRef}
                     onToggle={toggleCharacter}
                     onOpenProfile={onOpenProfile}

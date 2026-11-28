@@ -1133,6 +1133,16 @@ export async function parseCk3Save(file, onProgress) {
     }
   }
 
+  for (const candidate of characterDirectoryById.values()) {
+    for (const parentId of candidate.parentIds) {
+      const parent = characterDirectoryById.get(parentId)
+      if (parent && parent.characterId !== candidate.characterId
+        && !parent.childIds.includes(candidate.characterId)) {
+        parent.childIds.push(candidate.characterId)
+      }
+    }
+  }
+
   const dynastyMembersByParent = new Map()
   for (const member of dynastyProfiles) {
     for (const parentId of member.parentIds) {

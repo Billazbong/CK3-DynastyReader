@@ -30,10 +30,15 @@ Visualize generations, marriages, parents, children, and dynasty branches around
 - Show the selected character with their direct parents, siblings, spouse(s), and children.
 - Order the selected character and siblings in one horizontal row by saved birth date.
 - Show one parent in the selected character's dynasty line above that row when the saved dynasty relationship is known.
-- Show spouse(s) in compact, non-expandable nodes beside the selected character and expanded siblings or children.
+- Treat the dynasty-line parent and their siblings as children in one cohort beneath their shared dynasty-line parent when that branch is expanded.
+- Build sibling cohorts from the same dynasty-line parent; do not mix in half-siblings from a different parent.
+- Label relationships relative to the selected character, including parents, grandparents, aunts/uncles, cousins, nieces/nephews, and grandchildren when the saved links establish them; use neutral terms when sex is unavailable.
+- Hide spouse cards by default and provide a per-character reveal/hide control beside each character with spouses.
+- Reserve a stable horizontal slot for that control and show revealed spouses in an independently scrollable overlay so no character nodes move.
+- Show revealed spouse(s) in compact, non-expandable nodes beside their character.
 - Show the selected character's children directly below, ordered by saved birth date.
 - Center each expanded character's card over their child cohort.
-- Expanding a parent shows that parent's dynasty-line parent above them and their siblings beside them.
+- Expanding a parent shows their dynasty-line parent above them and groups them with siblings beneath that shared parent.
 - Expanding a child or sibling shows that character's spouse(s) and children.
 - Keep graph expansion in the Family tab and highlight the expanded character.
 - Provide a separate keyboard-accessible action to open a character profile.
@@ -48,8 +53,10 @@ Visualize generations, marriages, parents, children, and dynasty branches around
 - Handle large families and many spouses without overlap-heavy layouts.
 - Use the full available page width for the graph rather than constraining it to the profile column.
 - Support click-and-drag panning with a mouse or pen, native touch panning, and controls to move left/right and recenter the selected character.
+- Provide visible zoom-in, zoom-out, and reset controls with a readable zoom percentage.
+- Use clear, high-contrast connectors between related character nodes and generations.
 - Keep spouse cards in a separate adjacent column that reserves enough vertical space for large spouse groups.
-- Keep zoom and pan optional; start with a stable, readable default.
+- Start at a stable, readable scale with optional zoom and pan controls.
 - Represent remarriages accurately rather than inferring them from child order.
 - Do not connect adopted, bastard, or concubine relationships unless the parser explicitly distinguishes them.
 

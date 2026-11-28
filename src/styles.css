@@ -187,6 +187,68 @@ a:focus-visible {
   opacity: 0.72;
 }
 
+.app-navigation button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-color: var(--border);
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(80, 48, 69, 0.96), rgba(49, 31, 50, 0.96));
+  box-shadow: none;
+}
+
+.app-navigation button:hover {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, #704057, #49304a);
+}
+
+.app-navigation button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.welcome-panel {
+  max-width: 620px;
+  margin: 34px auto 0;
+  padding: clamp(24px, 6vw, 40px);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+}
+
+.welcome-panel h2 {
+  margin: 0 0 12px;
+  color: #f8dda0;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  font-weight: 500;
+}
+
+.welcome-panel > p:not(.eyebrow) {
+  margin: 0 0 20px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.preview-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  text-align: left;
+}
+
+.preview-notice p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.preview-notice strong {
+  color: var(--gold-bright);
+}
+
 .app-navigation {
   position: fixed;
   z-index: 30;
@@ -519,6 +581,7 @@ a:focus-visible {
 }
 
 .family-tree {
+  --family-tree-line: rgba(255, 215, 122, 0.78);
   width: 100%;
   margin-top: 28px;
   text-align: left;
@@ -603,15 +666,38 @@ a:focus-visible {
 
 .family-tree-navigation {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin: 14px 0 8px;
+}
+
+.family-tree-pan-controls,
+.family-tree-zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.family-tree-zoom-controls output {
+  min-width: 42px;
+  color: var(--gold-bright);
+  font-family: Arial, sans-serif;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .family-tree-navigation button {
   min-height: 38px;
   padding: 7px 12px;
   font-size: 0.75rem;
+}
+
+.family-tree-navigation button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+  transform: none;
 }
 
 .family-tree-viewport {
@@ -662,11 +748,13 @@ a:focus-visible {
   font-family: Arial, sans-serif;
   font-size: 0.7rem;
   letter-spacing: 0.11em;
+  line-height: 1.4;
+  margin: 0;
   text-transform: uppercase;
 }
 
 .family-tree-parent-generation {
-  padding-bottom: 32px;
+  padding-bottom: 0;
 }
 
 .family-tree-parent-pair {
@@ -687,17 +775,12 @@ a:focus-visible {
   right: 25%;
   bottom: 17px;
   left: 25%;
-  border-top: 1px solid rgba(226, 183, 93, 0.45);
+  border-top: 2px solid var(--family-tree-line);
   content: '';
 }
 
 .family-tree-parent-pair::after {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  height: 18px;
-  border-left: 1px solid rgba(226, 183, 93, 0.45);
-  content: '';
+  display: none;
 }
 
 .family-tree-parent-pair > .family-tree-cohort-item,
@@ -735,21 +818,14 @@ a:focus-visible {
 }
 
 .family-tree-parent-node-body {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  align-items: end;
-  gap: 18px;
-  width: max-content;
-}
-
-.family-tree-parent-node-main {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: max-content;
 }
 
-.family-tree-parent-sibling-branch {
-  align-self: end;
+.family-tree-parent-children {
+  margin-top: 0;
 }
 
 .family-tree-parent-pair > .family-tree-cohort-item::before {
@@ -775,8 +851,7 @@ a:focus-visible {
 }
 
 .family-tree-sibling-generation {
-  padding-top: 20px;
-  border-top: 1px solid rgba(226, 183, 93, 0.3);
+  padding-top: 0;
 }
 
 .family-tree-cohort {
@@ -797,8 +872,26 @@ a:focus-visible {
   top: 0;
   right: 100px;
   left: 100px;
-  border-top: 1px solid rgba(226, 183, 93, 0.38);
+  border-top: 2px solid var(--family-tree-line);
   content: '';
+}
+
+.family-tree-sibling-generation.family-tree-has-dynasty-parent > .family-tree-main-cohort::after {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  height: 34px;
+  border-left: 2px solid var(--family-tree-line);
+  content: '';
+}
+
+.family-tree-sibling-generation > h4 {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 8px;
+  background: rgba(20, 16, 29, 0.96);
 }
 
 .family-tree-cohort-item {
@@ -814,7 +907,7 @@ a:focus-visible {
   top: 0;
   left: 50%;
   height: 14px;
-  border-left: 1px solid rgba(226, 183, 93, 0.45);
+  border-left: 2px solid var(--family-tree-line);
   content: '';
 }
 
@@ -825,21 +918,26 @@ a:focus-visible {
 
 .family-tree-cohort-item:has(.family-tree-expanded-branch),
 .family-tree-cohort-item:has(.family-tree-direct-children),
-.family-tree-cohort-item:has(.family-tree-ancestor-branch),
-.family-tree-cohort-item:has(.family-tree-inline-spouses) {
+.family-tree-cohort-item:has(.family-tree-ancestor-branch) {
   flex-basis: max-content;
   width: max-content;
 }
 
+.family-tree-cohort-item:has(.family-tree-person-group) {
+  flex: 0 0 max-content;
+  width: max-content;
+  min-width: max-content;
+}
+
 .family-tree-node-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 188px minmax(0, 1fr);
+  grid-template-columns: 188px;
   column-gap: 8px;
   width: max-content;
 }
 
 .family-tree-node-body-has-spouses {
-  grid-template-columns: minmax(130px, 1fr) 188px minmax(130px, 1fr);
+  grid-template-columns: 160px 188px 160px;
 }
 
 .family-tree-node-body > .family-tree-ancestor-branch,
@@ -855,10 +953,14 @@ a:focus-visible {
   grid-template-columns: inherit;
   column-gap: inherit;
   align-items: start;
-  width: 100%;
+  width: max-content;
 }
 
 .family-tree-person-group > .family-tree-card {
+  grid-column: 1;
+}
+
+.family-tree-node-body-has-spouses .family-tree-person-group > .family-tree-card {
   grid-column: 2;
 }
 
@@ -963,17 +1065,56 @@ a:focus-visible {
   font-size: 0.68rem;
 }
 
+.family-tree-spouse-tools {
+  grid-column: 3;
+  grid-row: 1;
+  position: relative;
+  align-self: start;
+  justify-self: start;
+  z-index: 20;
+  width: 160px;
+}
+
+.family-tree-spouse-toggle {
+  width: 160px;
+  min-width: 160px;
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border-color: rgba(179, 148, 200, 0.55);
+  color: #e0c8ef;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+
 .family-tree-unavailable {
   margin: 0 8px 8px;
 }
 
 .family-tree-inline-spouses {
-  grid-column: 3;
-  grid-row: 1;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
   display: flex;
+  width: 160px;
+  max-height: 240px;
   flex-direction: column;
   gap: 6px;
-  justify-self: start;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid rgba(179, 148, 200, 0.72);
+  border-radius: 4px;
+  background: rgba(24, 19, 32, 0.98);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(179, 148, 200, 0.75) rgba(16, 13, 24, 0.8);
+  scrollbar-width: thin;
+}
+
+.family-tree-inline-spouses.family-tree-spouses-hidden {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .family-tree-spouse-card {
@@ -1007,8 +1148,12 @@ a:focus-visible {
   width: max-content;
   margin: 28px auto 0;
   padding-top: 14px;
-  border-top: 1px solid rgba(226, 183, 93, 0.28);
+  border-top: 2px solid var(--family-tree-line);
   text-align: center;
+}
+
+.family-tree-expanded-branch.family-tree-parent-children {
+  margin-top: 0;
 }
 
 .family-tree-ancestor-branch {
@@ -1024,7 +1169,7 @@ a:focus-visible {
   bottom: -28px;
   left: 50%;
   height: 28px;
-  border-left: 1px solid rgba(226, 183, 93, 0.45);
+  border-left: 2px solid var(--family-tree-line);
   content: '';
 }
 
@@ -1068,10 +1213,15 @@ a:focus-visible {
   min-width: 164px;
 }
 
+.family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-person-group) {
+  flex: 0 0 max-content;
+  width: max-content;
+  min-width: max-content;
+}
+
 .family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-expanded-branch),
 .family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-direct-children),
-.family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-ancestor-branch),
-.family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-inline-spouses) {
+.family-tree-branch-cohort > .family-tree-cohort-item:has(.family-tree-ancestor-branch) {
   flex-basis: max-content;
   width: max-content;
 }
@@ -1242,6 +1392,11 @@ a:focus-visible {
     left: 12px;
   }
 
+  .preview-notice {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .character-view-actions {
     top: 168px;
     right: 12px;
@@ -1268,11 +1423,21 @@ a:focus-visible {
   }
 
   .family-tree-navigation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .family-tree-pan-controls {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .family-tree-navigation button {
+  .family-tree-zoom-controls {
+    justify-content: center;
+  }
+
+  .family-tree-pan-controls button,
+  .family-tree-zoom-controls button {
     min-width: 0;
     padding: 6px;
     font-size: 0.66rem;

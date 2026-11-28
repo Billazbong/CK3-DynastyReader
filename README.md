@@ -4,6 +4,10 @@
 
 By importing a save file, the application extracts campaign data to reconstruct the history of a dynasty, including family trees, characters, titles, successions, and significant events.
 
+## Try the app
+
+Test the live app on [Cloudflare Pages](https://ck3-dynastyreader.pages.dev). Choose **Preview sample** to explore the character profiles, family tree, and dynasty browser with fictional data, without providing a save file.
+
 ## Planned Features
 
 - **Family Tree** — Explore generations, marriages, descendants, and family branches.
@@ -37,6 +41,7 @@ npm run deploy
 ```
 
 There is no application backend and no save-file upload endpoint. Saves are stored in IndexedDB inside the current browser and remain on that device. Cloudflare hosts the static JavaScript, CSS, and trait icons only.
+The preview uses bundled fictional sample data and does not add anything to the local save library.
 
 ## Agent documentation
 
